@@ -11,6 +11,10 @@
   --color-accent-bright: #7aa7ff;
   --color-danger: #ff7b7b;
   --color-pinned: #10264d;
+  --color-waiting: #3a3108;
+  --color-both: #0d3a22;
+  --color-waiting-icon: #ffd60a;
+  --color-both-icon: #30d158;
   --font-sans: 'Golos Text Variable', system-ui, sans-serif;
 }
 
@@ -28,6 +32,10 @@
   --color-accent-bright: #1d4ed8;
   --color-danger: #c62828;
   --color-pinned: #dce8ff;
+  --color-waiting: #fff3c4;
+  --color-both: #d5f5df;
+  --color-waiting-icon: #a16207;
+  --color-both-icon: #15803d;
 }
 
 html,

@@ -146,6 +146,7 @@ export function Planner({ store, onSignOut }: { store: TaskStore; onSignOut?: ()
       done_at: null,
       archived_at: null,
       pinned: false,
+      waiting: false,
       position: null,
       folder_position: null,
       created_at: new Date().toISOString(),
@@ -342,6 +343,7 @@ export function Planner({ store, onSignOut }: { store: TaskStore; onSignOut?: ()
                   onToggle={() => toggleTask(task)}
                   onArchive={() => archiveTask(task)}
                   onPin={() => saveTask({ ...task, pinned: !task.pinned })}
+                  onWait={() => saveTask({ ...task, waiting: !task.waiting })}
                   onSave={saveTask}
                   onDelete={() => deleteTask(task)}
                 />
@@ -394,6 +396,7 @@ export function Planner({ store, onSignOut }: { store: TaskStore; onSignOut?: ()
                       onToggle={() => toggleTask(task)}
                       onArchive={() => archiveTask(task)}
                       onPin={() => saveTask({ ...task, pinned: !task.pinned })}
+                  onWait={() => saveTask({ ...task, waiting: !task.waiting })}
                       onSave={saveTask}
                       onDelete={() => deleteTask(task)}
                     />

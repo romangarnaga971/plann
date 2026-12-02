@@ -7,6 +7,17 @@ import { segmentOf } from './SortableList'
 const pad = (n: number) => String(n).padStart(2, '0')
 const toDateInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
+// Колір рядка: закріплена синя, очікується жовта, обидва разом зелена.
+type Mark = 'none' | 'pinned' | 'waiting' | 'both'
+const markOf = (t: Task): Mark =>
+  t.done ? 'none' : t.pinned && t.waiting ? 'both' : t.pinned ? 'pinned' : t.waiting ? 'waiting' : 'none'
+const FILL: Record<Mark, string> = {
+  none: 'transparent',
+  pinned: 'var(--color-pinned)',
+  waiting: 'var(--color-waiting)',
+  both: 'var(--color-both)',
+}
+
 const fieldClass = 'mt-1 h-11 w-full min-w-0 rounded-lg border border-line bg-surface px-2 text-base font-normal text-fg'
 
 function EditForm({
@@ -129,6 +140,7 @@ export function TaskRow({
   onToggle,
   onArchive,
   onPin,
+  onWait,
   onSave,
   onDelete,
 }: {
@@ -141,35 +153,44 @@ export function TaskRow({
   onToggle: () => void
   onArchive: () => void
   onPin: () => void
+  onWait: () => void
   onSave: (task: Task) => void
   onDelete: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const rowRef = useRef<HTMLLIElement>(null)
   const fillRef = useRef<HTMLSpanElement>(null)
-  const highlighted = task.pinned && !task.done
-  const wasPinned = useRef(task.pinned)
+  const underRef = useRef<HTMLSpanElement>(null)
+  const mark = markOf(task)
+  const previous = useRef({ mark, pinned: task.pinned })
 
-  // Заливка розходиться від шпильки. Анімація стартує вже після того, як рядок став на нове місце.
+  // Новий колір розходиться від натиснутої кнопки, а старий лишається під ним до кінця анімації.
+  // Анімація стартує вже після того, як рядок став на нове місце.
   useLayoutEffect(() => {
-    if (wasPinned.current === task.pinned) return
-    wasPinned.current = task.pinned
+    const before = previous.current
+    previous.current = { mark, pinned: task.pinned }
+    if (before.mark === mark) return
     const row = rowRef.current
     const fill = fillRef.current
-    const pin = row?.querySelector('[data-pin]')
-    if (!row || !fill || !pin || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const under = underRef.current
+    const button = row?.querySelector(before.pinned !== task.pinned ? '[data-pin]' : '[data-wait]')
+    if (!row || !fill || !under || !button || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const box = row.getBoundingClientRect()
-    const icon = pin.getBoundingClientRect()
+    const icon = button.getBoundingClientRect()
     const x = icon.left + icon.width / 2 - box.left
     const y = icon.top + icon.height / 2 - box.top
     const radius = Math.hypot(Math.max(x, box.width - x), Math.max(y, box.height - y))
     const frames = [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`]
-    if (!task.pinned) frames.reverse()
-    fill.animate(
-      frames.map((clipPath) => ({ clipPath, opacity: 1 })),
+    const growing = mark !== 'none'
+    if (!growing) frames.reverse()
+    under.style.backgroundColor = growing ? FILL[before.mark] : ''
+    const color = FILL[growing ? mark : before.mark]
+    const animation = fill.animate(
+      frames.map((clipPath) => ({ clipPath, backgroundColor: color })),
       { duration: 450, easing: 'ease-out' },
     )
-  }, [task.pinned])
+    animation.onfinish = animation.oncancel = () => (under.style.backgroundColor = '')
+  }, [mark, task.pinned])
 
   if (editing) {
     return (
@@ -203,10 +224,12 @@ export function TaskRow({
         event.dataTransfer.effectAllowed = 'move'
       }}
     >
+      <span ref={underRef} aria-hidden className="pointer-events-none absolute inset-0 -z-10" />
       <span
         ref={fillRef}
         aria-hidden
-        className={`pointer-events-none absolute inset-0 -z-10 bg-pinned ${highlighted ? 'opacity-100' : 'opacity-0'}`}
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{ backgroundColor: FILL[mark] }}
       />
       <button
         type="button"
@@ -253,11 +276,40 @@ export function TaskRow({
       {!task.done && (
         <button
           type="button"
+          data-wait
+          onClick={onWait}
+          aria-pressed={task.waiting}
+          aria-label={task.waiting ? `Більше не очікується: ${task.title}` : `Очікується: ${task.title}`}
+          title="Очікується"
+          className={`grid h-12 w-10 shrink-0 place-items-center ${
+            mark === 'both' ? 'text-both-icon' : task.waiting ? 'text-waiting-icon' : 'text-muted'
+          }`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            aria-hidden
+          >
+            <path d="M7 3h10M7 21h10M8 3v3l4 6-4 6v3M16 3v3l-4 6 4 6v3" />
+            {task.waiting && <path d="M9.5 19.5h5L12 16z" fill="currentColor" />}
+          </svg>
+        </button>
+      )}
+      {!task.done && (
+        <button
+          type="button"
           data-pin
           onClick={onPin}
           aria-pressed={task.pinned}
           aria-label={task.pinned ? `Відкріпити: ${task.title}` : `Закріпити: ${task.title}`}
-          className={`grid h-12 w-10 shrink-0 place-items-center ${handle ? '' : 'mr-1'} ${task.pinned ? 'text-accent-bright' : 'text-muted'}`}
+          className={`grid h-12 w-10 shrink-0 place-items-center ${handle ? '' : 'mr-1'} ${
+            mark === 'both' ? 'text-both-icon' : task.pinned ? 'text-accent-bright' : 'text-muted'
+          }`}
         >
           <svg
             viewBox="0 0 24 24"

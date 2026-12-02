@@ -14,6 +14,7 @@ const task = (over: Partial<Task>): Task => ({
   done_at: null,
   archived_at: null,
   pinned: false,
+  waiting: false,
   position: null,
   folder_position: null,
   created_at: now.toISOString(),
